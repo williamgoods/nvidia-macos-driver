@@ -19,7 +19,7 @@ root = pathlib.Path(__file__).resolve().parents[1]
 source = (root / 'kexts/NVRM/accel/nvrm-accel.cpp').read_text()
 
 a0 = source.index('// next/nextF: one frame WindowServer presented')
-a1 = source.index('static bool nvAccelIopFlip(IOService *fb, unsigned head, IOSurface *s, void *pipe)\n{')
+a1 = source.index('static bool nvAccelIopFlip(IOService *fb, unsigned head, IOSurface *s, void *pipe, bool relay)\n{')
 async_region = source[a0:a1]
 h0 = source.index('static void nvAccelIopHome(IOService *fb, unsigned head)\n{')
 h1 = source.index('\n}\n', h0) + 3

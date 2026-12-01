@@ -28,7 +28,10 @@ WRITABLE = {"nvrmfb_backlight_restore", "nvaccel_igpu", "nvaccel_iop", "nvaccelf
             # (EINVAL), and all five are root-only.
             "nvrmfb_flip_latch_auto", "nvrmfb_color_bpc", "nvrmfb_color_format", "nvrmfb_color_range", "nvrmfb_color_vibrance",
             # Reviewed 2.9: the opt-in unlocked page-off wait, an on/off integer read only as zero/non-zero; root-only.
-            "nvaccel_pageoff_unlocked_wait"}
+            "nvaccel_pageoff_unlocked_wait",
+            # This fork: the batched 64-bit BGRA copy and the copy-path timers (on/off integers) and the relay's
+            # prebound-target validation switch; root-only like every other entry.
+            "nvaccel_copy_batched", "nvaccel_copy_profile", "nvaccel_relay_prebound"}
 # Read-only diagnostics that print physical addresses or memory: registered only with boot-arg nvrmdiag=1, root only.
 PHYSICAL = {"nvrm_watchpage", "nvrm_physmap", "nvrm_pvsentinel", "nvrm_winwhy", "nvrm_pvchain", "nvrm_winraw"}
 DECL = re.compile(r"SYSCTL_(?:INT|UINT|QUAD|PROC|STRING|OPAQUE|LONG|ULONG)\s*\(\s*_debug\s*,\s*OID_AUTO\s*,\s*(\w+)\s*,(.*?)\)\s*;", re.S)
@@ -43,6 +46,7 @@ def arm(name, ok, detail=""):
 
 def problems(text):
     out = []
+    text = re.sub(r"^#define .*$", "", text, flags=re.M)
     for m in DECL.finditer(text):
         name, flags = m.group(1), m.group(2)
         if "CTLFLAG_ANYBODY" in flags:

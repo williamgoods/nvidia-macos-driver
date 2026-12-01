@@ -20,7 +20,7 @@ arm("the accelerator reads the switch only through nmh_level_parse", "gNmHybrid 
 arm("the changed-pixel copy runs only when the switch is on and the panel is another GPU's (no VRAM address)",
     re.search(r"if \(gNmHybrid >= NMH_COPY && !q\.phys && !fb->metaCast\(\"NVRMNVDAFramebuffer\"\) && !dst30\s*&& \(srcFmt == NV_IOP_FMT_BGRA \|\| srcFmt == NV_IOP_FMT_L10R\)\)", accel) is not None)
 arm("an HDR source (half float) or a 30-bit scanout never takes the 8-bit hybrid copy", "!dst30" in accel and "srcFmt == NV_IOP_FMT_BGRA || srcFmt == NV_IOP_FMT_L10R)) {" in accel)
-arm("the old copy loop is still the else branch, so switch off is the old behaviour", "    } else {\n    for (unsigned y = 0; y < h; y++) {" in accel)
+arm("the old copy loop is still the else branch, so switch off is the old behaviour", re.search(r"    \} else \{\n(    NVIopProfileScope copyProfile\(&gIopCopyNs\);\n)?    for \(unsigned y = 0; y < h; y\+\+\) \{", accel) is not None)
 arm("import is tried only at level 2 and only on a framebuffer that is not NVIDIA's", "gNmHybrid >= NMH_IMPORT && nvAccelHybridImport(fb, head, s, gNmHybridP2P ? vm : nullptr)" in accel and "fb->metaCast(\"NVRMNVDAFramebuffer\")) return false;" in accel)
 arm("a copied frame after an imported one takes the plane home first", "nvAccelHybridHome(fb, head);" in accel and "nmh_shadow_invalidate(&gHyShadow[head].sh)" in accel)
 arm("the surface is flushed from the CPU's caches before the other GPU reads it", "kIOMemoryIncoherentIOFlush" in accel)

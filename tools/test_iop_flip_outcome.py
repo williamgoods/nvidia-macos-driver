@@ -30,7 +30,7 @@ asleep = source[a0:source.index('} else {', a0)]
 assert 'gIopAsyncRefuseRun' not in asleep and 'gCntIopAsyncRefused' not in asleep, 'a flip into a sleeping display counts as a refusal again'
 assert 'sysctl_register_oid(&sysctl__debug_nvaccel_iop_late);' in source, 'the kept-frame counter is defined but never registered as a sysctl'
 # the synchronous path keeps the frame too, before the refusal branch copies it
-s0 = source.index('static bool nvAccelIopFlip(IOService *fb, unsigned head, IOSurface *s, void *pipe)\n{')
+s0 = source.index('static bool nvAccelIopFlip(IOService *fb, unsigned head, IOSurface *s, void *pipe, bool relay)\n{')
 sync = source[s0:source.index('static int nvaccel_crc_sysctl SYSCTL_HANDLER_ARGS\n', s0)]
 assert sync.index('nvAccelFlipOutcome(rr) == kNvFlipKept') < sync.index('flip REFUSED'), 'the synchronous path copies a busy flip'
 # the wait for a flip in flight is bounded by the framebuffer's published period

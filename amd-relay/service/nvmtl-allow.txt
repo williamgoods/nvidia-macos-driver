@@ -1,0 +1,4 @@
+# AMD-render / NVIDIA-output trial, 2026-11-30
+# Intentionally no NVIDIA Metal grants for normal processes.
+# NVRM, NVRMFB, NVAccel and NVRMAGDC remain loaded for display output.
+# Applications and WindowServer should create their Metal device on AMD.

@@ -33,7 +33,7 @@ assert 'unsigned long long fPluginWroteCookie = 0;' in stubs, 'NVResource lost f
 dirty = body('static unsigned nvAccelSurfDirty(void *cache, NVResource *res, unsigned plane)')
 assert 'res->fPluginWroteCookie = vm ? vm->fAllocationCookie : 0;' in dirty, 'the surface-dirty escape no longer records the plugin write'
 # both call sites consult the helpers through the cookie comparison, not the raw family bit
-flip = body('static bool nvAccelIopFlip(IOService *fb, unsigned head, IOSurface *s, void *pipe)')
+flip = body('static bool nvAccelIopFlip(IOService *fb, unsigned head, IOSurface *s, void *pipe, bool relay)')
 assert 'nvAccelIopVramFlippable(vramNewest, nvAccelPluginWrote(res->fPluginWroteCookie, vm->fAllocationCookie))' in flip, \
     'the zero-copy flip no longer checks the plugin write against the allocation it submits'
 copy = body('static bool nvAccelSurfCopyReady(IOSurface *s, unsigned head)')

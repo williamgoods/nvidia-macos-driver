@@ -4463,6 +4463,13 @@ void NVRMNVDAFramebuffer::publishTimingCaps()
     FBLOG("fbmodes: published IOFBScalerInfo (up+down+rotate, max %ux%u) + IOFBTimingRange (25 MHz..%u MHz, 23..%u Hz) + IOFBProbeOptions 0x%x",
           fScalerMaxW, fScalerMaxH, (unsigned)kNvrmMaxPixelClockMHz, (unsigned)kNvrmMaxFrameRate, (unsigned)kNVRMFBSetTransform);
 }
+// The boot argument cannot change while the system runs; a repeated first read gives the same answer.
+static bool nvfbHiDpiOptIn()
+{
+    static volatile int cached = -1;
+    if (cached < 0) { uint32_t on = 0; cached = (PE_parse_boot_argn("nvfbhidpi", &on, sizeof on) && on) ? 1 : 0; }
+    return cached == 1;
+}
 IOReturn NVRMNVDAFramebuffer::getInformationForDisplayMode(IODisplayModeID mode, IODisplayModeInformation *info)
 {
     if (!info) return kIOReturnBadArgument;
@@ -4473,6 +4480,17 @@ IOReturn NVRMNVDAFramebuffer::getInformationForDisplayMode(IODisplayModeID mode,
         info->flags = kDisplayModeValidFlag | kDisplayModeSafeFlag | kDisplayModeDefaultFlag;
         return kIOReturnSuccess;
     }
+    // nvfbhidpi=1 on an external display: its native-size modes are offered as the backing of a HiDPI "looks like"
+    // desktop too (a 2560x1440 panel, looks like 1280x720, at every refresh rate the panel has). WindowServer lists a
+    // mode that way only when it carries ValidForHiRes; without it the half-size entries are plain low-resolution
+    // modes. The native size is the one the display itself reported (the boot mode), not a per-model table.
+    const auto nativeHiDpiFlag = [this](NvU32 width, NvU32 height) -> UInt32 {
+        const NvU32 nativeW = fBootW ? fBootW : fW, nativeH = fBootW ? fBootH : fH;
+        if (!nvfbHiDpiOptIn() || fTransform || fInternal || fEdidSize < 128 || !nativeW || !nativeH ||
+            width != nativeW || height != nativeH)
+            return 0;
+        return kDisplayModeValidForHiResFlag;
+    };
     if (mode != kModeId) {
         int i = dtIndex(mode); if (i < 0) return kIOReturnBadArgument;
         const IODetailedTimingInformationV2 &d = fDT[i];
@@ -4489,6 +4507,7 @@ IOReturn NVRMNVDAFramebuffer::getInformationForDisplayMode(IODisplayModeID mode,
             | (scaled ? kDisplayModeNotPresetFlag | kDisplayModeValidForHiResFlag : 0);
         if (!scaled && d.horizontalActive == fBootW && d.verticalActive == fBootH)
             info->flags |= (fTransform ? 0 : kDisplayModeNativeFlag) | kDisplayModeDefaultFlag;
+        info->flags |= nativeHiDpiFlag(info->nominalWidth, info->nominalHeight);
         info->imageWidth = fEdidMmW; info->imageHeight = fEdidMmH;
         return kIOReturnSuccess;
     }
@@ -4497,6 +4516,7 @@ IOReturn NVRMNVDAFramebuffer::getInformationForDisplayMode(IODisplayModeID mode,
     const NvU32 rr = fBootW ? fBootMode.timings.refreshRate : fMode.timings.refreshRate;
     info->refreshRate = rr ? (UInt32)(((UInt64)rr << 16) / 1000) : (60u << 16);
     info->flags = kDisplayModeValidFlag | kDisplayModeSafeFlag | kDisplayModeDefaultFlag | kDisplayModeAcceleratorBackedFlag;
+    info->flags |= nativeHiDpiFlag(info->nominalWidth, info->nominalHeight);
     info->imageWidth = fEdidMmW; info->imageHeight = fEdidMmH;
     return kIOReturnSuccess;
 }
@@ -5066,6 +5086,12 @@ bool NVRMNVDAFramebuffer::flipToMemory(struct NvKmsKapiMemory *mem, unsigned w, 
         // Prior accepted submissions complete before returning; no non-front cache entry is in flight.
         unsigned slot = 16;
         for (unsigned i = 0; i < 16; ++i) if (!fFlipCache[i].surf) { slot = i; break; }
+        // Reclaim invalidated entries before displacing surfaces warmed in the current epoch.
+        if (slot == 16) for (unsigned i = 0; i < 16; ++i) {
+            if (fFlipCache[i].epoch != epoch && fFlipCache[i].surf != fFrontSurf) {
+                slot = i; break;
+            }
+        }
         if (slot == 16) for (unsigned i = 0; i < 16; ++i)
             if (fFlipCache[i].surf != fFrontSurf) { slot = i; break; }
         if (slot == 16 || !cacheable) return false;
